@@ -103,20 +103,42 @@ fn read_until<'a>(input: &'a [u8], marker: &[u8]) -> Option<(&'a [u8], &'a [u8])
     if marker.is_empty() {
         return Some((&[], input));
     }
-    let mut index = 0;
-    let mut found = 0;
-    while input.len() - index >= marker.len() - found {
-        if input[index] == marker[found] {
-            found += 1;
-        } else {
-            found = 0;
-        }
-        index += 1;
-        if found == marker.len() {
-            let remaining = &input[index..];
-            let matched = &input[..index - found];
-            return Some((remaining, matched));
-        }
+    let pos = input.windows(marker.len()).position(|w| w == marker)?;
+    let remaining = &input[pos + marker.len()..];
+    let matched = &input[..pos];
+    Some((remaining, matched))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_until_overlapping_prefix() {
+        assert_eq!(
+            read_until(b"------BEGIN CERT-----", b"-----BEGIN "),
+            Some((b"CERT-----".as_slice(), b"-".as_slice()))
+        );
+        assert_eq!(
+            read_until(b"-----B-----BEGIN CERT-----", b"-----BEGIN "),
+            Some((b"CERT-----".as_slice(), b"-----B".as_slice()))
+        );
+        assert_eq!(
+            read_until(b"Header: val\r\r\n\r\nDATA", b"\r\n\r\n"),
+            Some((b"DATA".as_slice(), b"Header: val\r".as_slice()))
+        );
+        assert_eq!(
+            read_until(b"abc", b""),
+            Some((b"".as_slice(), b"abc".as_slice()))
+        );
+        assert_eq!(read_until(b"ab", b"abc"), None);
     }
-    None
+
+    #[test]
+    fn parse_with_overlapping_begin_prefix() {
+        let input = b"------BEGIN CERT-----\nAQID\n-----END CERT-----\n";
+        let pem = crate::parse(input).expect("should parse PEM block after extra dash");
+        assert_eq!(pem.tag(), "CERT");
+        assert_eq!(pem.contents(), &[1, 2, 3]);
+    }
 }

@@ -1,3 +1,11 @@
+# 4.0.1
+ - allow overlapping marker prefixes
+
+# 4.0.0
+ - updated base64 to 0.23
+ - raised MSRV to 1.71
+ - updated criterion to 0.8
+
 # 3.0.6
  - switch from serde to serde_core
 

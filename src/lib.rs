@@ -168,10 +168,13 @@ fn decode_data(raw_data: &str) -> Result<Vec<u8>> {
     // As base64 requires an AsRef<[u8]>, this must involve a copy
     let data: String = raw_data.chars().filter(|c| !c.is_whitespace()).collect();
 
-    // And decode it from Base64 into a vector of u8
-    let contents = base64::engine::general_purpose::STANDARD
-        .decode(data)
-        .map_err(PemError::InvalidData)?;
+    // And decode it from Base64 into a vector of u8. PEM does not require the unused
+    // trailing bits of the final byte to be zero, so accept non-canonical encodings.
+    let engine = base64::engine::GeneralPurpose::new(
+        &base64::alphabet::STANDARD,
+        base64::engine::GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
+    );
+    let contents = engine.decode(data).map_err(PemError::InvalidData)?;
 
     Ok(contents)
 }
@@ -715,6 +718,14 @@ BA==\r
     fn test_parse_empty_space() {
         let pem = parse(SAMPLE_WS).unwrap();
         assert_eq!(pem.tag(), "RSA PRIVATE KEY");
+    }
+
+    #[test]
+    fn test_parse_non_canonical_base64() {
+        // "AB==" has a non-zero unused trailing bit; RFC 4648 decoders may accept it.
+        let pem = parse("-----BEGIN TEST-----\nAB==\n-----END TEST-----\n").unwrap();
+        assert_eq!(pem.tag(), "TEST");
+        assert_eq!(pem.contents(), &[0]);
     }
 
     #[test]

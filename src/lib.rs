@@ -718,6 +718,19 @@ BA==\r
     }
 
     #[test]
+    fn test_parse_empty_line_in_body() {
+        for input in [
+            "-----BEGIN TEST-----\nAAEC\n\nAwQF\n-----END TEST-----\n",
+            "-----BEGIN TEST-----\r\nAAEC\r\n\r\nAwQF\r\n-----END TEST-----\r\n",
+        ] {
+            let pem = parse(input).unwrap();
+            assert_eq!(pem.tag(), "TEST");
+            assert_eq!(pem.contents(), &[0, 1, 2, 3, 4, 5]);
+            assert_eq!(pem.headers().iter().count(), 0);
+        }
+    }
+
+    #[test]
     fn test_parse_invalid_framing() {
         let input = "--BEGIN data-----
         -----END data-----";

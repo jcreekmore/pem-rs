@@ -46,6 +46,16 @@ fn parse_payload(input: &[u8]) -> Option<(&[u8], &[u8])> {
 }
 
 fn extract_headers_and_data(input: &[u8]) -> (&[u8], &[u8]) {
+    // A header section must start with a "Key: value" line. Otherwise an empty line in
+    // the base64 body would be mistaken for the end of a header section.
+    let first_line_end = input
+        .iter()
+        .position(|&b| b == b'\n')
+        .unwrap_or(input.len());
+    if !input[..first_line_end].contains(&b':') {
+        return (&[], input);
+    }
+
     if let Some((rest, headers)) = read_until(input, b"\n\n") {
         (headers, rest)
     } else if let Some((rest, headers)) = read_until(input, b"\r\n\r\n") {
